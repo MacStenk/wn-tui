@@ -9,6 +9,8 @@ pub enum Action {
     Render,
     Key(KeyEvent),
     Paste(String),
+    MouseClick(u16, u16),
+    MouseScroll(i8),
 
     // Login flow
     AccountsLoaded(Vec<Value>),

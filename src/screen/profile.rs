@@ -18,7 +18,7 @@ fn field(profile: &serde_json::Value, keys: &[&str]) -> String {
     String::new()
 }
 
-pub fn draw(app: &App, frame: &mut Frame, area: Rect) {
+pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
     let outer = Block::default()
         .borders(Borders::ALL)
         .border_style(Style::default().fg(Color::DarkGray))

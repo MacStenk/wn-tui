@@ -1,5 +1,7 @@
 use anyhow::Result;
-use crossterm::event::{Event as CrosstermEvent, EventStream, KeyCode, KeyEvent, KeyModifiers};
+use crossterm::event::{
+    Event as CrosstermEvent, EventStream, KeyCode, KeyEvent, KeyModifiers, MouseEvent,
+};
 use futures::StreamExt;
 use tokio::sync::mpsc;
 
@@ -9,6 +11,7 @@ use crate::action::Action;
 #[derive(Debug)]
 pub enum Event {
     Key(KeyEvent),
+    Mouse(MouseEvent),
     Paste(String),
     Tick,
     #[allow(dead_code)]
@@ -34,6 +37,7 @@ impl EventLoop {
             while let Some(Ok(evt)) = reader.next().await {
                 let event = match evt {
                     CrosstermEvent::Key(key) => Event::Key(key),
+                    CrosstermEvent::Mouse(mouse) => Event::Mouse(mouse),
                     CrosstermEvent::Paste(text) => Event::Paste(text),
                     CrosstermEvent::Resize(w, h) => Event::Resize(w, h),
                     _ => continue,
@@ -78,6 +82,7 @@ impl EventLoop {
 pub fn map_event(event: &Event) -> Option<Action> {
     match event {
         Event::Key(key) => map_key_event(key),
+        Event::Mouse(mouse) => map_mouse_event(mouse),
         Event::Paste(text) => Some(Action::Paste(text.clone())),
         Event::Tick => Some(Action::Tick),
         Event::Resize(_, _) => Some(Action::Render),
@@ -91,4 +96,16 @@ fn map_key_event(key: &KeyEvent) -> Option<Action> {
         return Some(Action::Quit);
     }
     Some(Action::Key(*key))
+}
+
+fn map_mouse_event(mouse: &MouseEvent) -> Option<Action> {
+    use crossterm::event::{MouseButton, MouseEventKind};
+    match mouse.kind {
+        MouseEventKind::Down(MouseButton::Left) => {
+            Some(Action::MouseClick(mouse.column, mouse.row))
+        }
+        MouseEventKind::ScrollUp => Some(Action::MouseScroll(1)),
+        MouseEventKind::ScrollDown => Some(Action::MouseScroll(-1)),
+        _ => None,
+    }
 }

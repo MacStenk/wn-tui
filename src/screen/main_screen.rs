@@ -12,7 +12,7 @@ use crate::widget::input::InputWidget;
 use crate::widget::message_list::MessageListWidget;
 use crate::widget::status_bar::StatusBarWidget;
 
-pub fn draw(app: &App, frame: &mut Frame, area: Rect) {
+pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
     // Vertical: content [+ log panel] + hints + status bar
     let log_height = if app.show_logs {
         (area.height / 3).max(5) // ~1/3 of screen, minimum 5 rows
@@ -43,6 +43,9 @@ pub fn draw(app: &App, frame: &mut Frame, area: Rect) {
     let chat_list_area = horizontal[0];
     let message_panel_area = horizontal[1];
 
+    // Store areas for mouse hit detection
+    app.chat_list_area = Some(chat_list_area);
+
     draw_chat_list(app, frame, chat_list_area);
     draw_message_panel(app, frame, message_panel_area);
     if app.show_logs {
@@ -67,7 +70,7 @@ fn draw_chat_list(app: &App, frame: &mut Frame, area: Rect) {
 /// Maximum total rows for the composer (including borders).
 const MAX_COMPOSER_HEIGHT: u16 = 8;
 
-fn draw_message_panel(app: &App, frame: &mut Frame, area: Rect) {
+fn draw_message_panel(app: &mut App, frame: &mut Frame, area: Rect) {
     // Calculate dynamic composer height based on content.
     // inner_width = total width minus 2 border columns
     let inner_width = area.width.saturating_sub(2);
@@ -79,6 +82,10 @@ fn draw_message_panel(app: &App, frame: &mut Frame, area: Rect) {
 
     let messages_area = vertical[0];
     let composer_area = vertical[1];
+
+    // Store areas for mouse hit detection
+    app.message_area = Some(messages_area);
+    app.composer_area = Some(composer_area);
 
     draw_messages(app, frame, messages_area);
     draw_composer(app, frame, composer_area);

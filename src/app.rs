@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use crossterm::event::{KeyCode, KeyEvent};
-use ratatui::Frame;
+use ratatui::{layout::Rect, Frame};
 use serde_json::Value;
 
 use crate::action::{Action, Effect};
@@ -132,6 +132,11 @@ pub struct App {
     pub daemon_logs: Vec<String>,
     pub log_tab: LogTab,
     pub log_scroll: usize,
+
+    // Layout areas for mouse hit detection
+    pub chat_list_area: Option<Rect>,
+    pub message_area: Option<Rect>,
+    pub composer_area: Option<Rect>,
 }
 
 impl App {
@@ -176,6 +181,9 @@ impl App {
             daemon_logs: Vec::new(),
             log_tab: LogTab::Activity,
             log_scroll: 0,
+            chat_list_area: None,
+            message_area: None,
+            composer_area: None,
         }
     }
 
@@ -195,6 +203,8 @@ impl App {
             Action::Paste(text) => {
                 self.handle_paste(&text);
             }
+            Action::MouseClick(col, row) => return self.handle_mouse_click(col, row),
+            Action::MouseScroll(delta) => return self.handle_mouse_scroll(delta),
 
             // Login
             Action::AccountsLoaded(accounts) => {
@@ -1452,9 +1462,92 @@ impl App {
         }
     }
 
+    // ── Mouse handling ───────────────────────────────────────────────
+
+    fn handle_mouse_click(&mut self, col: u16, row: u16) -> Vec<Effect> {
+        // Check if click is in chat list area
+        if let Some(area) = self.chat_list_area {
+            if col >= area.x
+                && col < area.x + area.width
+                && row >= area.y
+                && row < area.y + area.height
+            {
+                return self.handle_chat_list_click(row, area);
+            }
+        }
+
+        // Check if click is in message area
+        if let Some(area) = self.message_area {
+            if col >= area.x
+                && col < area.x + area.width
+                && row >= area.y
+                && row < area.y + area.height
+            {
+                self.focus = Panel::Messages;
+                return vec![];
+            }
+        }
+
+        // Check if click is in composer area
+        if let Some(area) = self.composer_area {
+            if col >= area.x
+                && col < area.x + area.width
+                && row >= area.y
+                && row < area.y + area.height
+            {
+                if self.active_group_id.is_some() {
+                    self.focus = Panel::Composer;
+                }
+                return vec![];
+            }
+        }
+
+        vec![]
+    }
+
+    fn handle_chat_list_click(&mut self, row: u16, area: Rect) -> Vec<Effect> {
+        // Account for border (1 row at top) and title
+        if row <= area.y {
+            return vec![];
+        }
+
+        let item_row = (row - area.y - 1) as usize;
+        if item_row < self.chats.len() {
+            self.selected_chat = item_row;
+            self.select_chat()
+        } else {
+            vec![]
+        }
+    }
+
+    fn handle_mouse_scroll(&mut self, delta: i8) -> Vec<Effect> {
+        match self.focus {
+            Panel::Messages => {
+                if delta > 0 {
+                    let max = self.messages.len().saturating_sub(1);
+                    self.message_scroll = (self.message_scroll + delta as usize).min(max);
+                } else {
+                    self.message_scroll =
+                        self.message_scroll.saturating_sub(delta.unsigned_abs() as usize);
+                }
+            }
+            Panel::ChatList => {
+                if !self.chats.is_empty() {
+                    if delta < 0 {
+                        self.selected_chat = (self.selected_chat + 1).min(self.chats.len() - 1);
+                    } else {
+                        self.selected_chat = self.selected_chat.saturating_sub(1);
+                    }
+                }
+            }
+            _ => {}
+        }
+        vec![]
+    }
+
     // ── Drawing ──────────────────────────────────────────────────────
 
-    pub fn draw(&self, frame: &mut Frame) {
+    pub fn draw(&mut self, frame: &mut Frame) {
         let area = frame.area();
         match &self.screen {
             Screen::Login => crate::screen::login::draw(self, frame, area),
@@ -1466,12 +1559,12 @@ impl App {
         }
 
         // Popup overlay (renders on top of any screen)
-        if let Some(popup) = &self.popup {
-            self.draw_popup(popup, frame, area);
+        if let Some(popup) = self.popup.clone() {
+            self.draw_popup(&popup, frame, area);
         }
     }
 
-    fn draw_popup(&self, popup: &Popup, frame: &mut Frame, area: ratatui::layout::Rect) {
+    fn draw_popup(&mut self, popup: &Popup, frame: &mut Frame, area: ratatui::layout::Rect) {
         use crate::widget::popup::PopupWidget;
         use ratatui::style::{Color, Style};
         use ratatui::text::{Line, Span};

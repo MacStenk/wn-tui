@@ -9,7 +9,7 @@ use ratatui::{
 use crate::app::{App, SearchPurpose};
 use crate::widget::input::InputWidget;
 
-pub fn draw(app: &App, frame: &mut Frame, area: Rect) {
+pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
     let title = match &app.search_purpose {
         SearchPurpose::AddMember { .. } => " Search User to Add ",
         SearchPurpose::Browse => " User Search ",
